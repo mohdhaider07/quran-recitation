@@ -67,7 +67,7 @@ Main Layout (12-Column Responsive Grid)
 │       ├── Selection Triggers (Reciter & Juz)
 │       ├── Slide-Up Drawer Overlays (Reciter Drawer & Juz Drawer)
 │       └── Bottom Controls Bar
-│           ├── Time Readout & Read-Only Juz Progress Bar
+│           ├── Time Readout & Seek Bar (ayah preview while dragging)
 │           ├── Reciter / Surah Playing Status
 │           ├── Core Controls (Prev Juz, Play/Pause, Next Juz)
 │           └── Volume Slider & Mute Toggle
@@ -89,7 +89,7 @@ Main Layout (12-Column Responsive Grid)
 - **Play / Pause**: Large focal button with gradient background and subtle active scaling (`active:scale-95`). Shows a spinner (`Loader2`) when buffering.
 - **Previous Juz (`SkipBack`)**: Navigates to `juz - 1`. Disabled on Juz 1.
 - **Next Juz (`SkipForward`)**: Navigates to `juz + 1`. Disabled on Juz 30.
-- **Progress Bar**: Read-only visualization displaying current elapsed time on the left and total Juz duration on the right.
+- **Seek Bar**: Elapsed time on the left and total Juz duration on the right. Tap or drag to seek: while dragging, a pill shows the surah and ayah playback will start from, and the left time shows where that ayah begins. Releasing starts playback at the beginning of that ayah. Arrow keys step one ayah, Home / End jump to the start / end. The lock-screen seek bar behaves the same way.
 
 ### 4.3 Ambiance Sound Mixer
 

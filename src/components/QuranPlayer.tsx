@@ -40,6 +40,14 @@ const JUZ_STARTS = JUZ_START_AYAH.map((ayahNumber) => {
   return { surah: SURAHS_META[surah], verse };
 });
 
+/** Arrow keys on the seek bar step through ayahs, since playback always starts at an ayah. */
+const AYAH_STEP_KEYS: Record<string, number> = {
+  ArrowRight: 1,
+  ArrowUp: 1,
+  ArrowLeft: -1,
+  ArrowDown: -1,
+};
+
 const TRIGGER_CLASS = cn(
   "w-full p-4 rounded-2xl border transition-all duration-300 flex items-center gap-4 focus-ring",
   "bg-linear-to-br from-white/60 to-white/30 backdrop-blur-md",
@@ -111,6 +119,8 @@ interface QuranPlayerProps {
 export default function QuranPlayer({ player }: QuranPlayerProps) {
   const { theme } = useTheme();
   const [openDrawer, setOpenDrawer] = useState<DrawerId | null>(null);
+  /** Seek bar position while it is being dragged; null while it follows playback. */
+  const [scrubTime, setScrubTime] = useState<number | null>(null);
   const reciterTriggerRef = useRef<HTMLButtonElement>(null);
   const juzTriggerRef = useRef<HTMLButtonElement>(null);
 
@@ -124,10 +134,13 @@ export default function QuranPlayer({ player }: QuranPlayerProps) {
     activeSurahMeta,
     activeReciter,
     activeAyah,
+    ayahAtTime,
     error,
     volume,
     isMuted,
     togglePlay,
+    seekTo,
+    seekByAyah,
     handleJuzChange,
     handleNextJuz,
     handlePrevJuz,
@@ -147,10 +160,17 @@ export default function QuranPlayer({ player }: QuranPlayerProps) {
   }, []);
   useDrawerDismiss(openDrawer !== null, closeDrawer);
 
-  const progressPercent =
-    totalJuzDuration > 0 ? Math.min(100, (totalJuzElapsedTime / totalJuzDuration) * 100) : 0;
   const isActive = isPlaying || isLoading;
   const ayahLabel = activeAyah ? `, Ayah ${activeAyah.numberInSurah}` : "";
+
+  // While dragging, the labels show the ayah playback will start from when released.
+  const scrubAyah = scrubTime === null ? null : ayahAtTime(scrubTime);
+  const seekLabelTime = scrubAyah ? scrubAyah.startSec : totalJuzElapsedTime;
+  const seekLabelAyah = scrubAyah ?? activeAyah;
+  const seekLabelAyahText = seekLabelAyah
+    ? `${SURAHS_META[seekLabelAyah.surahNumber].englishName} · Ayah ${seekLabelAyah.numberInSurah}`
+    : "";
+  const canSeek = totalJuzDuration > 0;
 
   return (
     <div className="flex flex-col gap-6 sm:gap-8">
@@ -250,30 +270,44 @@ export default function QuranPlayer({ player }: QuranPlayerProps) {
             `relative mt-auto border-t ${theme.border} transition-all duration-500 ${theme.bgMuted}`
           )}
         >
-          {/* Read-only progress (seeking is intentionally not offered) */}
+          {/* Seek bar: dragging previews the ayah, releasing plays from the start of that ayah */}
           <div className="px-6 py-4 space-y-3">
-            <div className="flex items-center justify-between mb-1">
-              <span className={cn("text-[10px] font-mono tabular-nums", theme.textMuted)}>
-                {formatTime(totalJuzElapsedTime)}
+            <div className="flex items-center justify-between gap-3 mb-1">
+              <span className={cn("text-[10px] font-mono tabular-nums shrink-0", theme.textMuted)}>
+                {formatTime(seekLabelTime)}
               </span>
-              <span className={cn("text-[10px] font-mono tabular-nums", theme.textMuted)}>
-                {totalJuzDuration > 0 ? formatTime(totalJuzDuration) : "calculating..."}
+              {scrubAyah && (
+                <span className="text-[10px] font-medium px-2 py-0.5 rounded-full truncate bg-teal-100/70 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300">
+                  {seekLabelAyahText}
+                </span>
+              )}
+              <span className={cn("text-[10px] font-mono tabular-nums shrink-0", theme.textMuted)}>
+                {canSeek ? formatTime(totalJuzDuration) : "calculating..."}
               </span>
             </div>
-            <div
-              role="progressbar"
-              aria-label="Juz playback progress"
-              aria-valuemin={0}
-              aria-valuemax={Math.round(totalJuzDuration)}
-              aria-valuenow={Math.round(totalJuzElapsedTime)}
-              aria-valuetext={`${formatTime(totalJuzElapsedTime)} of ${formatTime(totalJuzDuration)}`}
-              className="relative h-3 sm:h-2 w-full overflow-hidden rounded-full bg-theme-bg-muted"
-            >
-              <div
-                className="absolute inset-y-0 left-0 rounded-full bg-linear-to-r from-theme-primary-start to-theme-primary-end transition-[width] duration-300 ease-linear"
-                style={{ width: `${progressPercent}%` }}
-              />
-            </div>
+            <Slider
+              value={[scrubTime ?? totalJuzElapsedTime]}
+              max={canSeek ? totalJuzDuration : 1}
+              step={1}
+              disabled={!canSeek}
+              onValueChange={([time]) => setScrubTime(time)}
+              onValueCommit={([time]) => {
+                setScrubTime(null);
+                seekTo(time);
+              }}
+              onPointerCancel={() => setScrubTime(null)}
+              onKeyDown={(event) => {
+                const step = AYAH_STEP_KEYS[event.key];
+                if (!step) return;
+                event.preventDefault(); // Replaces the slider's own one-second step.
+                seekByAyah(step);
+              }}
+              className={cn("w-full", !canSeek && "opacity-50")}
+              aria-label="Seek within Juz"
+              aria-valuetext={`${formatTime(seekLabelTime)} of ${formatTime(totalJuzDuration)}${
+                seekLabelAyahText && `, ${seekLabelAyahText}`
+              }`}
+            />
           </div>
 
           {/* Controls Layout */}

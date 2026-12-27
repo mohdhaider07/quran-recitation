@@ -8,12 +8,14 @@ import { useTheme } from "@/hooks/useTheme";
 import { useQuranStreamAudio } from "@/hooks/useQuranStreamAudio";
 import { useAudioMixer } from "@/hooks/useAudioMixer";
 import { usePlaybackMediaSession } from "@/hooks/usePlaybackMediaSession";
+import { useAudioCacheWorker } from "@/hooks/useAudioCacheWorker";
 
 export default function Home() {
   const { theme } = useTheme();
   const quran = useQuranStreamAudio();
   const mixer = useAudioMixer();
   usePlaybackMediaSession(quran, mixer);
+  useAudioCacheWorker();
 
   return (
     <main

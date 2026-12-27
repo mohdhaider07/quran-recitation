@@ -17,6 +17,8 @@ graph TD
     MediaSession[W3C MediaSession API]
     MetadataAPI[/api/juz-metadata: Juz Timeline/]
     StreamAPI[/api/juz-stream: Byte Range Streamer/]
+    AudioCacheSW[Service Worker: public/sw.js + Cache Storage]
+    AyahAPI[/api/ayah-audio: Cacheable Ayah Audio/]
     AudioData[(src/data/audioMetadata.json)]
     CDNAudio[(Per-Ayah CDNs: cdn.islamic.network / everyayah.com)]
     NatureSounds[(Local Ambient Nature Audio Files)]
@@ -28,10 +30,14 @@ graph TD
     SessionHook --> PlayerHook
     SessionHook --> MixerHook
     PlayerHook --> MetadataAPI
-    PlayerHook --> StreamAPI
+    PlayerHook -->|no service worker| StreamAPI
+    PlayerHook -->|Chromium, after first visit| AudioCacheSW
+    AudioCacheSW --> AyahAPI
     MetadataAPI --> AudioData
     StreamAPI --> AudioData
     StreamAPI --> CDNAudio
+    AyahAPI --> AudioData
+    AyahAPI --> CDNAudio
     MixerHook --> NatureSounds
 ```
 
@@ -61,7 +67,8 @@ Re-run the script after changing a reciter's `ayahAudioTemplate` or adding a rec
 
 Powered by `src/lib/streamServer.ts`:
 
-- **`/api/juz-metadata?juz&reciter`**: the Juz timeline — total duration, segment stream URLs and per-ayah start/end times — used for progress display and the current surah/ayah.
+- **`/api/juz-metadata?juz&reciter&v`**: the Juz timeline — total duration, segment stream URLs, per-ayah start/end times and byte offsets — used for progress display, the current surah/ayah, seeking and the service worker. With the current `v` it is cached as immutable.
+- **`/api/ayah-audio?reciter&ayah&v`**: one ayah's bytes of the segment stream as a plain 200 response, which the CDN and the service worker can store (see 2.7).
 - **`/api/juz-stream?juz&reciter&segment[&from][&v]`**: HTTP 206 range streaming of one segment. Byte ranges are mapped onto per-ayah slices, fetched from the CDN with `Range` requests.
 - **Backpressure**: bytes are pulled from the CDN only as fast as the client reads them; the next slice is requested ahead of time to hide CDN latency.
 - **Exact lengths**: every slice contributes exactly its expected byte count (short upstream reads are resumed once, then zero-padded), so `Content-Length` and later offsets never drift.
@@ -74,7 +81,7 @@ Powered by `src/lib/streamServer.ts`:
 - **Intent vs. state**: `wantsPlaybackRef` records whether the listener wants audio. Browsers fire `pause` right before `ended`, so `isPlaying` alone cannot decide whether to continue.
 - **Recovery**: one silent retry after a media error, then an inline error with Retry; both resume at the current ayah.
 - Juz, reciter and volume persist in `localStorage` (`peaceful-quran:player`).
-- Seeking is intentionally not offered (progress is display-only): browsers can only estimate byte offsets inside a concatenated stream.
+- **Ayah-snapped seeking** (`seekTo`, `seekByAyah`): the seek bar, the arrow keys and the lock-screen seek bar (`seekto`) reopen the stream at the beginning of the ayah under the chosen time, with `from=<ayahNumber>`. Never set `audio.currentTime` on the concatenated stream: browsers can only estimate byte offsets inside it, while ayah offsets are exact.
 
 ### 2.5 Lock-Screen & Background Playback Survival
 
@@ -84,6 +91,23 @@ Powered by `src/lib/streamServer.ts`:
 ### 2.6 Safari HLS Dynamic Playlist (`/api/hls/playlist`)
 
 Experimental and not used by the player: generates `#EXTM3U` VOD playlists of whole-surah files for Apple WebKit.
+
+### 2.7 Caching
+
+Durations and byte layouts are never fetched at runtime: they are generated once into `src/data/audioMetadata.json` (2.2). Its `version` is inlined into the client by `next.config.ts` (`NEXT_PUBLIC_AUDIO_METADATA_VERSION`) and carried by every timeline and audio URL, so those responses are cached as immutable (`IMMUTABLE_CACHE_CONTROL`); regenerating the metadata changes every URL.
+
+| Layer                         | What is cached                                            | Where                                                                         |
+| :---------------------------- | :-------------------------------------------------------- | :---------------------------------------------------------------------------- |
+| Juz timelines                 | `/api/juz-metadata?…&v`                                   | CDN (`s-maxage`) and browser HTTP cache                                       |
+| Ayah audio for every listener | `/api/ayah-audio?…&v` (fetched from the source CDNs once) | Vercel CDN, until the next deployment                                         |
+| Audio a listener has heard    | Each ayah, per reciter                                    | Service worker Cache Storage (`pq-audio-<version>`, 400 MB, oldest first out) |
+| Ambient sounds                | `/sounds/*`                                               | Browser HTTP cache (7 days)                                                   |
+
+Range (206) responses are cached by neither the Vercel CDN nor the Cache API, so audio is also offered per ayah as plain 200 responses. The **service worker** (`public/sw.js`, registered by `useAudioCacheWorker`) answers the player's `/api/juz-stream` range requests itself: it maps the requested bytes onto ayahs using the timeline, serves stored ayahs from Cache Storage, downloads missing ones from `/api/ayah-audio` (two ayahs ahead) and stores them once complete. A seek always starts at an ayah, so it never waits for audio before that point. When the worker can't answer (timeline unavailable, unknown segment), it forwards the request to the network unchanged.
+
+- **Chromium only** (Chrome, Edge, Samsung Internet, the Android app's WebView), where it is verified; other browsers stream from `/api/juz-stream` as before.
+- **No `clients.claim()`**: Chrome fails playback when one audio resource mixes network and service-worker range responses, so a page is only served by the worker from its next load (the first visit streams directly).
+- Cached responses must never contain padding: `/api/ayah-audio` uses `createMultiAudioStream(…, { padFailures: false })`, which aborts the response instead.
 
 ---
 
@@ -123,13 +147,16 @@ Redux Store ───► themeSlice (Active Theme State)
 
 ```
 web/
+├── public/
+│   └── sw.js                        # Audio cache service worker (2.7)
 ├── scripts/
 │   └── generateAudioMetadata.mjs    # Probes CDN audio → src/data/audioMetadata.json
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times)
+│   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times and byte offsets)
 │   │   │   ├── juz-stream/route.ts   # Byte-range audio stream server
+│   │   │   ├── ayah-audio/route.ts   # One ayah's stream bytes as a cacheable 200 response
 │   │   │   └── hls/playlist/         # Experimental HLS VOD playlist (unused)
 │   │   ├── layout.tsx               # Root Next.js layout & font setup
 │   │   ├── manifest.ts              # Web app manifest
@@ -146,6 +173,7 @@ web/
 │   │   ├── useAudioMixer.ts         # Multi-channel ambient mixer hook
 │   │   ├── usePlaybackMediaSession.ts # Single Media Session owner for both players
 │   │   ├── useMediaSession.ts       # W3C MediaSession API primitive
+│   │   ├── useAudioCacheWorker.ts   # Registers the audio cache service worker
 │   │   ├── useDrawerDismiss.ts      # Escape / back-button dismissal for drawers
 │   │   └── useTheme.ts              # Theme selector hook
 │   ├── lib/

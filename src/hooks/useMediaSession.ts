@@ -11,7 +11,14 @@ export interface MediaSessionMetadata {
 
 /** Subset of MediaSessionAction we actively support across this app. */
 export type SupportedMediaSessionAction =
-  "play" | "pause" | "stop" | "previoustrack" | "nexttrack" | "seekbackward" | "seekforward";
+  | "play"
+  | "pause"
+  | "stop"
+  | "previoustrack"
+  | "nexttrack"
+  | "seekbackward"
+  | "seekforward"
+  | "seekto";
 
 export type MediaSessionHandlers = Partial<
   Record<SupportedMediaSessionAction, MediaSessionActionHandler | null>

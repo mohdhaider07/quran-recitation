@@ -5,6 +5,7 @@ import {
   fillAyahAudioTemplate,
   getAyahLocation,
   getJuzAyahRange,
+  getJuzOfAyah,
   type Reciter,
 } from "@/lib/quranStream";
 
@@ -183,6 +184,34 @@ export function getSegmentStreamUrl(map: JuzAudioMap, segmentIndex: number): str
   return `/api/juz-stream?juz=${map.juz}&reciter=${map.reciter.id}&segment=${segmentIndex}&v=${map.version}`;
 }
 
+// ─── Cacheable Ayah Audio ─────────────────────────────────────────────────────
+
+/** For responses whose URL carries the metadata version: kept by the CDN and browsers. */
+export const IMMUTABLE_CACHE_CONTROL = "public, max-age=31536000, s-maxage=31536000, immutable";
+
+/**
+ * Base URL of `/api/ayah-audio` for a reciter; append `&ayah=<ayahNumber>`. Range (206)
+ * responses are never stored by the CDN or the Cache API, so each ayah's bytes of the segment
+ * streams are also offered as a plain 200 response.
+ */
+export function getAyahAudioUrl(map: JuzAudioMap): string {
+  return `/api/ayah-audio?reciter=${map.reciter.id}&v=${map.version}`;
+}
+
+/** One ayah's audio slice and the Juz map it belongs to; null when the ayah has no audio. */
+export async function getAyahSlice(
+  ayahNumber: number,
+  reciter: Reciter
+): Promise<{ map: JuzAudioMap; ayah: AyahSlice } | null> {
+  const map = await getJuzAudioMap(getJuzOfAyah(ayahNumber), reciter);
+  if (!map) return null;
+  for (const segment of map.segments) {
+    const ayah = segment.ayahs.find((a) => a.ayahNumber === ayahNumber);
+    if (ayah) return { map, ayah };
+  }
+  return null;
+}
+
 /** Maps an inclusive byte range of a segment stream onto source-file slices. */
 export function getStreamSlicesForRange(
   segment: JuzSegment,
@@ -253,10 +282,12 @@ async function openUpstream(
  * Bytes are pulled from the CDN only as fast as the client reads them, the next slice is
  * requested ahead of time to hide CDN latency, and a slice the CDN cannot deliver is padded
  * with zero bytes (skipped by MP3 decoders) so `Content-Length` and later offsets stay exact.
+ * With `padFailures: false` the stream errors instead, so a cached response never holds silence.
  */
 export function createMultiAudioStream(
   slices: StreamSlice[],
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  { padFailures = true }: { padFailures?: boolean } = {}
 ): ReadableStream<Uint8Array> {
   const abort = new AbortController();
   if (signal?.aborted) abort.abort();
@@ -279,6 +310,13 @@ export function createMultiAudioStream(
   const release = () => {
     body?.reader.cancel().catch(() => {});
     body = null;
+  };
+  /** Stops every upstream request, including prefetched ones. */
+  const shutdown = () => {
+    abort.abort();
+    release();
+    pending.forEach((p) => p.then((b) => b?.reader.cancel().catch(() => {})));
+    pending.clear();
   };
 
   return new ReadableStream<Uint8Array>(
@@ -304,6 +342,11 @@ export function createMultiAudioStream(
 
           const remaining = slice.length - delivered;
           if (!body) {
+            if (!padFailures) {
+              shutdown();
+              controller.error(new Error(`Upstream audio unavailable: ${slice.url}`));
+              return;
+            }
             const padding = Math.min(remaining, PADDING_CHUNK);
             delivered += padding;
             controller.enqueue(new Uint8Array(padding));
@@ -340,12 +383,7 @@ export function createMultiAudioStream(
           return;
         }
       },
-      cancel() {
-        abort.abort();
-        release();
-        pending.forEach((p) => p.then((b) => b?.reader.cancel().catch(() => {})));
-        pending.clear();
-      },
+      cancel: shutdown,
     },
     { highWaterMark: 0 }
   );

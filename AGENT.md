@@ -25,6 +25,8 @@ Quick access to in-depth architectural and design documentation:
 - **Juz-Based Streaming**: Listen to any of the 30 Juz with automatic multi-surah sequencing.
 - **10 Reciters**: Per-ayah audio (`cdn.islamic.network`, `everyayah.com`) concatenated server-side into one continuous stream per Juz, with exact durations from generated metadata.
 - **Lock-Screen Playback**: Background audio survival on mobile devices via W3C MediaSession API and synchronous ref patterns.
+- **Ayah-Snapped Seeking**: Seek anywhere in a Juz from the seek bar, the arrow keys or the lock screen; playback starts at the beginning of the chosen ayah.
+- **Layered Caching**: Immutable versioned timelines, per-ayah audio cached by the CDN, and a service worker that keeps heard audio on the device (`docs/architecture.md` §2.7).
 - **Interactive Ambient Mixer**: 3 nature sound tracks (Rain, Thunder, Birds) with presets (Calm, Storm, Forest) and quick-reset.
 - **Glassmorphic Theme Design**: Dynamic dark/light mode with rich micro-animations and spiritual color palettes.
 
@@ -52,11 +54,14 @@ web/
 │   ├── architecture.md              # Complete system architecture specification
 │   ├── design.md                    # Design tokens, typography, and UI guidelines
 │   └── rules.md                     # Engineering rules, TypeScript & DRY standards
+├── public/
+│   └── sw.js                        # Audio cache service worker
 ├── src/
 │   ├── app/
 │   │   ├── api/
-│   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times)
+│   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times and byte offsets)
 │   │   │   ├── juz-stream/route.ts  # Byte-range audio streaming server
+│   │   │   ├── ayah-audio/route.ts  # One ayah's audio as a cacheable response
 │   │   │   └── hls/playlist/        # Experimental HLS playlist (unused)
 │   │   ├── page.tsx                 # Main application page (/)
 │   │   ├── layout.tsx               # Root application layout
@@ -69,6 +74,7 @@ web/
 │   │   ├── useQuranStreamAudio.ts   # Core audio stream hook (Juz sequencing & controls)
 │   │   ├── useAudioMixer.ts         # Multi-track nature sound mixer hook
 │   │   ├── useMediaSession.ts       # W3C MediaSession lock-screen integration
+│   │   ├── useAudioCacheWorker.ts   # Registers the audio cache service worker (public/sw.js)
 │   │   └── useTheme.ts              # Theme selector hook
 │   ├── lib/
 │   │   ├── quranStream.ts           # 10 Reciters, Quran structure, 114 Surahs, shared API types

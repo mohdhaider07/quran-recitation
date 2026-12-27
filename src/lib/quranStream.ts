@@ -56,6 +56,17 @@ export function getAyahLocation(ayahNumber: number): { surah: number; verse: num
 
 // ─── Juz Metadata API (`GET /api/juz-metadata`) ──────────────────────────────
 
+/**
+ * Version of the generated audio metadata, inlined at build time (see `next.config.ts`).
+ * Timeline and audio URLs carry it, so they can be cached as immutable.
+ */
+export const AUDIO_METADATA_VERSION = process.env.NEXT_PUBLIC_AUDIO_METADATA_VERSION ?? "";
+
+/** URL of a Juz timeline. Keep the parameter order: the service worker builds the same URL. */
+export function getJuzMetadataUrl(juz: number, reciterId: number): string {
+  return `/api/juz-metadata?juz=${juz}&reciter=${reciterId}&v=${AUDIO_METADATA_VERSION}`;
+}
+
 /** One ayah on the Juz timeline, in seconds from the start of the Juz. */
 export interface AyahTiming {
   ayahNumber: number;
@@ -63,6 +74,11 @@ export interface AyahTiming {
   numberInSurah: number;
   startSec: number;
   endSec: number;
+  /** Index of the segment that streams this ayah. */
+  segment: number;
+  /** Byte offset of the ayah inside its segment stream (where a `from` stream begins). */
+  byteOffset: number;
+  byteLength: number;
 }
 
 /** A separately streamed, format-uniform part of a Juz (most Juz have exactly one). */
@@ -70,14 +86,29 @@ export interface JuzSegmentInfo {
   url: string;
   startSec: number;
   duration: number;
+  /** Size of the segment stream in bytes. */
+  byteLength: number;
 }
 
 export interface JuzMetadataResponse {
   juz: number;
   reciterId: number;
+  version: string;
   totalDuration: number;
+  /**
+   * Each ayah's bytes of the segment streams as a cacheable response (`/api/ayah-audio`):
+   * `${ayahAudioUrl}&ayah=<ayahNumber>`.
+   */
+  ayahAudioUrl: string;
   segments: JuzSegmentInfo[];
   ayahs: AyahTiming[];
+}
+
+/** The Juz (1–30) that a global ayah number (1–6236) belongs to. */
+export function getJuzOfAyah(ayahNumber: number): number {
+  let juz = 1;
+  while (juz < 30 && JUZ_START_AYAH[juz] <= ayahNumber) juz++;
+  return juz;
 }
 
 /** Expands a per-ayah URL template for a global ayah number. */

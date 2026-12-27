@@ -4,6 +4,7 @@ import {
   RECITERS_LIST,
   SURAHS_META,
   getAyahLocation,
+  getJuzMetadataUrl,
   type AyahTiming,
   type JuzMetadataResponse,
   type Reciter,
@@ -19,7 +20,7 @@ export type QuranStreamAudio = ReturnType<typeof useQuranStreamAudio>;
 
 // ─── Metadata Fetching ────────────────────────────────────────────────────────
 
-// Client-side cache to avoid re-fetching metadata across Juz & Reciter switches
+// In-memory cache for this page; across visits the versioned URL is served from the HTTP cache.
 const metadataCache = new Map<string, JuzMetadataResponse>();
 const metadataRequests = new Map<string, Promise<JuzMetadataResponse>>();
 
@@ -30,7 +31,7 @@ function fetchJuzMetadata(juz: number, reciterId: number): Promise<JuzMetadataRe
 
   let request = metadataRequests.get(key);
   if (!request) {
-    request = fetch(`/api/juz-metadata?juz=${juz}&reciter=${reciterId}`)
+    request = fetch(getJuzMetadataUrl(juz, reciterId))
       .then(async (res) => {
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const meta = (await res.json()) as JuzMetadataResponse;
@@ -356,10 +357,17 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     return RECITERS_LIST.find((r) => r.id === reciterId) || RECITERS_LIST[0];
   }, [reciterId]);
 
-  const activeAyah: AyahTiming | null = useMemo(() => {
-    if (!metadata?.ayahs.length) return null;
-    return metadata.ayahs[findIndexAtTime(metadata.ayahs, currentTime)];
-  }, [metadata, currentTime]);
+  /** The ayah playing at `time` seconds into the Juz (used to preview a seek). */
+  const ayahAtTime = useCallback(
+    (time: number): AyahTiming | null =>
+      metadata?.ayahs.length ? metadata.ayahs[findIndexAtTime(metadata.ayahs, time)] : null,
+    [metadata]
+  );
+
+  const activeAyah: AyahTiming | null = useMemo(
+    () => ayahAtTime(currentTime),
+    [ayahAtTime, currentTime]
+  );
 
   const activeSurahMeta: SurahMeta = useMemo(() => {
     const surah = activeAyah?.surahNumber ?? getAyahLocation(JUZ_START_AYAH[juz - 1]).surah;
@@ -406,6 +414,33 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     [loadJuz]
   );
 
+  /**
+   * Jumps to the ayah playing at `time` seconds into the Juz, keeping the play/pause state.
+   * Playback starts at the beginning of that ayah: byte offsets are only exact at ayah
+   * boundaries, and the stream reopens there with `from` (cached audio plays instantly).
+   */
+  const seekTo = useCallback(
+    (time: number) => {
+      const meta = metadataRef.current;
+      if (!meta?.ayahs.length) return;
+      setError(null);
+      loadFromAyah(meta, meta.ayahs[findIndexAtTime(meta.ayahs, time)]);
+      startAudio();
+    },
+    [loadFromAyah, startAudio]
+  );
+
+  /** Moves to the previous (`-1`) or next (`1`) ayah within the Juz. */
+  const seekByAyah = useCallback(
+    (delta: number) => {
+      const meta = metadataRef.current;
+      if (!meta?.ayahs.length) return;
+      const index = findIndexAtTime(meta.ayahs, currentTimeRef.current) + delta;
+      seekTo(meta.ayahs[Math.max(0, Math.min(meta.ayahs.length - 1, index))].startSec);
+    },
+    [seekTo]
+  );
+
   const setVolume = useCallback((newVolume: number) => {
     const clamped = Math.max(0, Math.min(1, newVolume));
     setVolumeState(clamped);
@@ -427,12 +462,15 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     activeSurahMeta,
     activeReciter,
     activeAyah,
+    ayahAtTime,
     error,
     volume,
     isMuted,
     play,
     pause,
     togglePlay,
+    seekTo,
+    seekByAyah,
     handleJuzChange,
     handleNextJuz,
     handlePrevJuz,

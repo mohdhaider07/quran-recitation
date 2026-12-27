@@ -60,6 +60,13 @@ export function usePlaybackMediaSession(quran: QuranStreamAudio, mixer: AudioMix
       stop: pauseAll,
       previoustrack: showQuran && quran.juz > 1 ? quran.handlePrevJuz : null,
       nexttrack: showQuran && quran.juz < 30 ? quran.handleNextJuz : null,
+      // The lock-screen / notification seek bar; playback restarts at the ayah under the thumb.
+      seekto:
+        showQuran && quran.totalJuzDuration
+          ? (details) => {
+              if (details.seekTime !== undefined) quran.seekTo(details.seekTime);
+            }
+          : null,
     },
   });
 }

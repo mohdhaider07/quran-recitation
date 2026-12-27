@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 const EFFECTIVE_DATE = "27 December 2026";
 // TODO: replace with the email address users should write to about privacy.
-const CONTACT_EMAIL = "your-email@example.com";
+const CONTACT_EMAIL = "mohdhaider.altide@gmail.com";
 
 const SECTIONS: { heading: string; body: React.ReactNode }[] = [
   {
@@ -25,7 +25,7 @@ const SECTIONS: { heading: string; body: React.ReactNode }[] = [
   {
     heading: "Information we do not collect",
     body: (
-      <ul className="list-disc pl-5 space-y-1">
+      <ul className="pl-5 space-y-1 list-disc">
         <li>No name, email address, phone number or other contact details.</li>
         <li>No location, contacts, photos, files, microphone or camera access.</li>
         <li>No device identifiers or advertising IDs.</li>
@@ -39,7 +39,7 @@ const SECTIONS: { heading: string; body: React.ReactNode }[] = [
     body: (
       <>
         <p>To make the app work smoothly, a few things are saved on your own device:</p>
-        <ul className="list-disc pl-5 space-y-1">
+        <ul className="pl-5 space-y-1 list-disc">
           <li>Your player preferences, such as the selected reciter, Juz and volume.</li>
           <li>
             Recitation audio you have already played (up to about 400 MB), so it can replay without
@@ -120,7 +120,7 @@ const SECTIONS: { heading: string; body: React.ReactNode }[] = [
 export default function PrivacyPolicy() {
   return (
     <main className={`min-h-screen px-4 py-8 sm:px-6 md:px-12 flex justify-center ${theme.text}`}>
-      <div className="max-w-3xl w-full space-y-6">
+      <div className="w-full max-w-3xl space-y-6">
         <header className="space-y-2">
           <Link href="/" className={`text-sm underline ${theme.textMuted}`}>
             ← Back to Sukoon

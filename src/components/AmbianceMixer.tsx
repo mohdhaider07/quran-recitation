@@ -8,14 +8,13 @@ import { SectionHeader } from "@/components/ui/SectionHeader";
 import { Button } from "@/components/ui/button";
 import { CloudRain, CloudLightning, Bird, Droplets, TreePine, RotateCcw } from "lucide-react";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/useTheme";
+import { theme } from "@/lib/themes";
 
 interface AmbianceMixerProps {
   mixer: AudioMixer;
 }
 
 function AmbianceMixer({ mixer }: AmbianceMixerProps) {
-  const { theme } = useTheme();
   const { volumes, setVolume, activePreset, applyPreset, resetAll, hasActiveSounds } = mixer;
 
   const getIcon = (iconName: string, isActive: boolean = false) => {

@@ -52,8 +52,6 @@ const SILENT: Record<AmbientSoundType, number> = { rain: 0, thunder: 0, birds: 0
  */
 export function useAudioMixer() {
   const [volumes, setVolumes] = useState<Record<AmbientSoundType, number>>(SILENT);
-  const [masterVolume, setMasterVolume] = useState(1.0);
-  const [isMuted, setIsMuted] = useState(false);
   const [isPlaying, setIsPlaying] = useState(false);
   const [activePreset, setActivePreset] = useState<string | null>(null);
 
@@ -85,20 +83,18 @@ export function useAudioMixer() {
     Object.entries(audioRefs.current).forEach(([id, audio]) => {
       if (!audio) return;
       const vol = volumes[id as AmbientSoundType];
-      audio.volume = isMuted ? 0 : vol * masterVolume;
-      const shouldPlay = isPlaying && vol > 0 && !isMuted;
+      audio.volume = vol;
+      const shouldPlay = isPlaying && vol > 0;
       if (shouldPlay && audio.paused)
         audio.play().catch((e) => console.warn(`Audio play failed [${id}]`, e));
       if (!shouldPlay && !audio.paused) audio.pause();
     });
-  }, [isPlaying, volumes, masterVolume, isMuted]);
+  }, [isPlaying, volumes]);
 
   // ── Public API ──────────────────────────────────────────────────────────────
 
   const play = useCallback(() => setIsPlaying(true), []);
   const pause = useCallback(() => setIsPlaying(false), []);
-  const togglePlay = useCallback(() => setIsPlaying((p) => !p), []);
-  const toggleMute = useCallback(() => setIsMuted((p) => !p), []);
 
   const setVolume = useCallback((id: AmbientSoundType, val: number) => {
     setVolumes((prev) => ({ ...prev, [id]: val }));
@@ -122,22 +118,16 @@ export function useAudioMixer() {
 
   const hasActiveSounds = Object.values(volumes).some((v) => v > 0);
   /** True when at least one ambient track is actually audible. */
-  const isAudible = isPlaying && hasActiveSounds && !isMuted;
+  const isAudible = isPlaying && hasActiveSounds;
 
   // Memoized so components receiving the mixer only re-render when its state changes.
   return useMemo(
     () => ({
       volumes,
       setVolume,
-      masterVolume,
-      setMasterVolume,
-      isMuted,
-      toggleMute,
-      isPlaying,
       isAudible,
       play,
       pause,
-      togglePlay,
       activePreset,
       applyPreset,
       resetAll,
@@ -146,14 +136,9 @@ export function useAudioMixer() {
     [
       volumes,
       setVolume,
-      masterVolume,
-      isMuted,
-      toggleMute,
-      isPlaying,
       isAudible,
       play,
       pause,
-      togglePlay,
       activePreset,
       applyPreset,
       resetAll,

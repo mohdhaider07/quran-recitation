@@ -5,10 +5,7 @@ export interface Reciter {
   name: string;
   name_arabic: string;
   language: string;
-  style: "Murattal" | "Mujawwad" | string;
-  primaryServer: string;
-  fallbackServer?: string;
-  editionIdentifier?: string;
+  style: "Murattal" | "Mujawwad" | "Translation";
   /**
    * Per-ayah MP3 URL used by the Juz stream (`/api/juz-stream`).
    * Placeholders: `{ayahNumber}` (1–6236), `{surahPadded}` and `{versePadded}` (3 digits).
@@ -120,45 +117,7 @@ export function fillAyahAudioTemplate(template: string, ayahNumber: number): str
     .replace("{versePadded}", String(verse).padStart(3, "0"));
 }
 
-// ─── 30 Juz to Surahs Mapping ───────────────────────────────────────────────
-
-export const JUZ_SURAHS_MAP: Record<number, number[]> = {
-  1: [1, 2],
-  2: [2],
-  3: [2, 3],
-  4: [3, 4],
-  5: [4],
-  6: [4, 5],
-  7: [5, 6],
-  8: [6, 7],
-  9: [7, 8],
-  10: [8, 9],
-  11: [9, 10, 11],
-  12: [11, 12],
-  13: [12, 13, 14],
-  14: [15, 16],
-  15: [17, 18],
-  16: [18, 19, 20],
-  17: [21, 22],
-  18: [23, 24, 25],
-  19: [25, 26, 27],
-  20: [27, 28, 29],
-  21: [29, 30, 31, 32, 33],
-  22: [33, 34, 35, 36],
-  23: [36, 37, 38, 39],
-  24: [39, 40, 41],
-  25: [41, 42, 43, 44, 45],
-  26: [46, 47, 48, 49, 50, 51],
-  27: [51, 52, 53, 54, 55, 56, 57],
-  28: [58, 59, 60, 61, 62, 63, 64, 65, 66],
-  29: [67, 68, 69, 70, 71, 72, 73, 74, 75, 76, 77],
-  30: [
-    78, 79, 80, 81, 82, 83, 84, 85, 86, 87, 88, 89, 90, 91, 92, 93, 94, 95, 96, 97, 98, 99, 100,
-    101, 102, 103, 104, 105, 106, 107, 108, 109, 110, 111, 112, 113, 114,
-  ],
-};
-
-// ─── 100% Reliable, Verified High-Speed Quran CDN Reciters ───────────────────
+// ─── Reciters ────────────────────────────────────────────────────────────────
 
 export const RECITERS_LIST: Reciter[] = [
   {
@@ -167,9 +126,6 @@ export const RECITERS_LIST: Reciter[] = [
     name_arabic: "مشاري راشد العفاسي",
     language: "Arabic",
     style: "Murattal",
-    primaryServer: "https://server8.mp3quran.net/afs",
-    fallbackServer: "https://download.quranicaudio.com/quran/mishaari_raashid_al_3afaasee",
-    editionIdentifier: "ar.alafasy",
     ayahAudioTemplate: "https://cdn.islamic.network/quran/audio/128/ar.alafasy/{ayahNumber}.mp3",
   },
   {
@@ -178,9 +134,6 @@ export const RECITERS_LIST: Reciter[] = [
     name_arabic: "شمشاد علی خان",
     language: "Urdu",
     style: "Translation",
-    primaryServer: "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps",
-    fallbackServer: "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps",
-    editionIdentifier: "ur.khan",
     ayahAudioTemplate:
       "https://everyayah.com/data/translations/urdu_shamshad_ali_khan_46kbps/{surahPadded}{versePadded}.mp3",
   },
@@ -190,7 +143,6 @@ export const RECITERS_LIST: Reciter[] = [
     name_arabic: "فرحت ہاشمی",
     language: "Urdu",
     style: "Translation",
-    primaryServer: "https://everyayah.com/data/translations/urdu_farhat_hashmi",
     ayahAudioTemplate:
       "https://everyayah.com/data/translations/urdu_farhat_hashmi/{surahPadded}{versePadded}.mp3",
   },
@@ -200,8 +152,6 @@ export const RECITERS_LIST: Reciter[] = [
     name_arabic: "إبراهيم والك",
     language: "English",
     style: "Translation",
-    primaryServer: "https://everyayah.com/data/English/Sahih_Intnl_Ibrahim_Walk_192kbps",
-    editionIdentifier: "en.walk",
     ayahAudioTemplate: "https://cdn.islamic.network/quran/audio/192/en.walk/{ayahNumber}.mp3",
   },
   {
@@ -210,8 +160,6 @@ export const RECITERS_LIST: Reciter[] = [
     name_arabic: "يوسف لوكلير",
     language: "French",
     style: "Translation",
-    primaryServer: "https://cdn.islamic.network/quran/audio/128/fr.leclerc",
-    editionIdentifier: "fr.leclerc",
     ayahAudioTemplate: "https://cdn.islamic.network/quran/audio/128/fr.leclerc/{ayahNumber}.mp3",
   },
 ];
@@ -340,23 +288,6 @@ export const SURAHS_META: Record<number, SurahMeta> = {
   113: { number: 113, name: "الفلق", englishName: "Al-Falaq" },
   114: { number: 114, name: "الناس", englishName: "An-Nas" },
 };
-
-/**
- * Returns the primary or fallback high-speed CDN audio URL for a given Surah and Reciter
- */
-export function getSurahAudioUrl(
-  surahNumber: number,
-  reciterId: number,
-  useFallback = false
-): string {
-  const pad = surahNumber.toString().padStart(3, "0");
-  const reciter = RECITERS_LIST.find((r) => r.id === reciterId) || RECITERS_LIST[0];
-
-  if (useFallback && reciter.fallbackServer) {
-    return `${reciter.fallbackServer}/${pad}.mp3`;
-  }
-  return `${reciter.primaryServer}/${pad}.mp3`;
-}
 
 /**
  * Formats seconds into HH:MM:SS or MM:SS string

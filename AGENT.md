@@ -26,9 +26,9 @@ Quick access to in-depth architectural and design documentation:
 - **5 Reciters**: Per-ayah audio (`cdn.islamic.network`, `everyayah.com`) concatenated server-side into one continuous stream per Juz, with exact durations from generated metadata.
 - **Lock-Screen Playback**: Background audio survival on mobile devices via W3C MediaSession API and synchronous ref patterns.
 - **Ayah-Snapped Seeking**: Seek anywhere in a Juz from the seek bar, the arrow keys or the lock screen; playback starts at the beginning of the chosen ayah.
-- **Layered Caching**: Immutable versioned timelines, per-ayah audio cached by the CDN, and a service worker that keeps heard audio on the device (`docs/architecture.md` §2.7).
+- **Layered Caching**: Immutable versioned timelines, per-ayah audio cached by the CDN, and a service worker that keeps heard audio on the device (`docs/architecture.md` §2.6).
 - **Interactive Ambient Mixer**: 3 nature sound tracks (Rain, Thunder, Birds) with presets (Calm, Storm, Forest) and quick-reset.
-- **Glassmorphic Theme Design**: Dynamic dark/light mode with rich micro-animations and spiritual color palettes.
+- **Glassmorphic Design**: A calm mint/teal theme with subtle micro-animations.
 
 ---
 
@@ -38,7 +38,7 @@ Quick access to in-depth architectural and design documentation:
 - **UI Library**: [React 19.2](https://react.dev/)
 - **Language**: [TypeScript 5](https://www.typescriptlang.org/) (Strict Mode)
 - **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) with Vanilla CSS variables
-- **State Management**: [Redux Toolkit](https://redux-toolkit.js.org/) (`themeSlice`) + Custom React Hooks
+- **State Management**: Custom React hooks (no global store)
 - **Icons**: [Lucide React](https://lucide.dev/)
 - **Media Controls**: W3C MediaSession API (single owner: `usePlaybackMediaSession`)
 - **Tooling**: ESLint 9, Prettier, Husky, Lint-Staged
@@ -56,34 +56,35 @@ web/
 │   └── rules.md                     # Engineering rules, TypeScript & DRY standards
 ├── public/
 │   └── sw.js                        # Audio cache service worker
+├── scripts/
+│   └── generateAudioMetadata.mjs    # Probes CDN audio → src/data/audioMetadata.json
 ├── src/
 │   ├── app/
 │   │   ├── api/
 │   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times and byte offsets)
 │   │   │   ├── juz-stream/route.ts  # Byte-range audio streaming server
-│   │   │   ├── ayah-audio/route.ts  # One ayah's audio as a cacheable response
-│   │   │   └── hls/playlist/        # Experimental HLS playlist (unused)
-│   │   ├── page.tsx                 # Main application page (/)
-│   │   ├── layout.tsx               # Root application layout
-│   │   └── providers.tsx            # Redux Provider wrapper
+│   │   │   └── ayah-audio/route.ts  # One ayah's audio as a cacheable response
+│   │   ├── layout.tsx               # Root layout, fonts and themed <body>
+│   │   ├── manifest.ts              # Web app manifest
+│   │   └── page.tsx                 # Main application page (/)
 │   ├── components/
 │   │   ├── QuranPlayer.tsx          # Main glassmorphic player component
 │   │   ├── AmbianceMixer.tsx        # Ambient sound mixer component
-│   │   └── ui/                      # GlassCard, Slider, IconButton, SectionHeader
+│   │   └── ui/                      # GlassCard, Slider, IconButton, SectionHeader, Button
+│   ├── data/
+│   │   └── audioMetadata.json       # Generated per-ayah audio map (do not edit by hand)
 │   ├── hooks/
 │   │   ├── useQuranStreamAudio.ts   # Core audio stream hook (Juz sequencing & controls)
 │   │   ├── useAudioMixer.ts         # Multi-track nature sound mixer hook
-│   │   ├── useMediaSession.ts       # W3C MediaSession lock-screen integration
+│   │   ├── usePlaybackMediaSession.ts # Single Media Session owner for both players
+│   │   ├── useMediaSession.ts       # W3C MediaSession lock-screen primitive
 │   │   ├── useAudioCacheWorker.ts   # Registers the audio cache service worker (public/sw.js)
-│   │   └── useTheme.ts              # Theme selector hook
-│   ├── lib/
-│   │   ├── quranStream.ts           # 5 Reciters, Quran structure, 114 Surahs, shared API types
-│   │   ├── streamServer.ts          # Server-side byte mapping & stream pipe
-│   │   ├── themes.ts                # Glassmorphic color tokens
-│   │   └── utils.ts                 # ClassName merger (cn)
-│   └── store/
-│       ├── store.ts                 # Redux store configuration
-│       └── themeSlice.ts            # Active theme slice
+│   │   └── useDrawerDismiss.ts      # Escape / back-button dismissal for drawers
+│   └── lib/
+│       ├── quranStream.ts           # 5 Reciters, Quran structure, 114 Surahs, shared API types
+│       ├── streamServer.ts          # Server-side byte mapping & stream pipe
+│       ├── themes.ts                # Theme class tokens
+│       └── utils.ts                 # ClassName merger (cn)
 ```
 
 ---

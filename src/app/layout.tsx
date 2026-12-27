@@ -1,8 +1,10 @@
 import type { Metadata, Viewport } from "next";
-import { Amiri } from "next/font/google";
+import { Amiri, Outfit } from "next/font/google";
 import "./globals.css";
-import Providers from "@/app/providers";
-import ThemeBody from "@/components/ThemeBody";
+import { theme } from "@/lib/themes";
+import { cn } from "@/lib/utils";
+
+const outfit = Outfit({ subsets: ["latin"] });
 
 const amiri = Amiri({
   subsets: ["arabic", "latin"],
@@ -42,9 +44,16 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="en" className={amiri.variable}>
-      <Providers>
-        <ThemeBody>{children}</ThemeBody>
-      </Providers>
+      <body
+        className={cn(
+          outfit.className,
+          "min-h-screen bg-gradient-to-br bg-cover",
+          theme.gradient,
+          theme.text
+        )}
+      >
+        {children}
+      </body>
     </html>
   );
 }

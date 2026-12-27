@@ -20,22 +20,22 @@ Key Design Tenets:
 
 ### 2.1 Color Palette
 
-The color system emphasizes natural emerald, teal, and slate tones that reflect peace and spirituality:
+The app has a single light theme (Mint). Class tokens live in `src/lib/themes.ts` and the matching CSS variables in `src/app/globals.css`:
 
-| Token                  | Light Theme                    | Dark Theme                      | Purpose                             |
-| :--------------------- | :----------------------------- | :------------------------------ | :---------------------------------- |
-| **Primary Accent**     | Emerald-600 / Teal-600         | Emerald-400 / Teal-400          | Active controls, highlights         |
-| **Gradients**          | `from-teal-600 to-emerald-600` | `from-teal-500 to-emerald-500`  | Play button, active list items      |
-| **Surface Background** | `white/60` backdrop blur       | `slate-900/60` backdrop blur    | Card surfaces, interactive triggers |
-| **Borders**            | `teal-100` / `border-white/20` | `slate-800` / `border-white/10` | Delicate structural demarcation     |
-| **Muted Text**         | `slate-500` / `teal-800/70`    | `slate-400` / `teal-400/80`     | Subtitles, labels, timestamps       |
+| Token             | Value                                                                 | Purpose                             |
+| :---------------- | :-------------------------------------------------------------------- | :---------------------------------- |
+| **Page gradient** | `from-teal-50 via-cyan-50/30 to-teal-50`                              | `<body>` background                 |
+| **Primary**       | `from-teal-600 to-cyan-600`                                           | Play button, active list items      |
+| **Card surface**  | `bg-white/70` with backdrop blur                                      | Card surfaces, interactive triggers |
+| **Borders**       | `border-teal-200`                                                     | Delicate structural demarcation     |
+| **Text**          | `text-slate-900` / `text-teal-700` (muted) / `text-teal-800` (accent) | Body, labels, timestamps            |
 
 ### 2.2 Glassmorphic Card Styling (`GlassCard`)
 
 All prominent content blocks utilize the `GlassCard` abstraction:
 
 - **Backdrop Blur**: `backdrop-blur-md` (cards) and `backdrop-blur-2xl` (drawer overlays).
-- **Translucency**: `bg-white/60 to-white/30` in light mode, `bg-slate-900/60 to-slate-900/30` in dark mode.
+- **Translucency**: `bg-white/70` surfaces over the page gradient.
 - **Micro-Borders**: Soft 1px border with hover glow transitions.
 - **Atmospheric Background**: A fixed radial dot grid pattern overlay (`radial-gradient(circle at 2px 2px, currentColor 1px, transparent 0)`) at 3% opacity adds tactile texture across all screen resolutions.
 

@@ -21,7 +21,7 @@ import { GlassCard } from "@/components/ui/GlassCard";
 import { SectionHeader } from "@/components/ui/SectionHeader";
 import { IconButton } from "@/components/ui/IconButton";
 import { cn } from "@/lib/utils";
-import { useTheme } from "@/hooks/useTheme";
+import { theme } from "@/lib/themes";
 import { useDrawerDismiss } from "@/hooks/useDrawerDismiss";
 import type { QuranStreamAudio } from "@/hooks/useQuranStreamAudio";
 import {
@@ -63,7 +63,6 @@ interface SelectionDrawerProps {
 
 /** Slide-up selection list covering the player card. */
 function SelectionDrawer({ title, open, onClose, children }: SelectionDrawerProps) {
-  const { theme } = useTheme();
   const listRef = useRef<HTMLDivElement>(null);
 
   // Bring the current selection into view and give it keyboard focus.
@@ -117,7 +116,6 @@ interface QuranPlayerProps {
 }
 
 export default function QuranPlayer({ player }: QuranPlayerProps) {
-  const { theme } = useTheme();
   const [openDrawer, setOpenDrawer] = useState<DrawerId | null>(null);
   /** Seek bar position while it is being dragged; null while it follows playback. */
   const [scrubTime, setScrubTime] = useState<number | null>(null);

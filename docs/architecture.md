@@ -68,7 +68,7 @@ Re-run the script after changing a reciter's `ayahAudioTemplate` or adding a rec
 Powered by `src/lib/streamServer.ts`:
 
 - **`/api/juz-metadata?juz&reciter&v`**: the Juz timeline — total duration, segment stream URLs, per-ayah start/end times and byte offsets — used for progress display, the current surah/ayah, seeking and the service worker. With the current `v` it is cached as immutable.
-- **`/api/ayah-audio?reciter&ayah&v`**: one ayah's bytes of the segment stream as a plain 200 response, which the CDN and the service worker can store (see 2.7).
+- **`/api/ayah-audio?reciter&ayah&v`**: one ayah's bytes of the segment stream as a plain 200 response, which the CDN and the service worker can store (see 2.6).
 - **`/api/juz-stream?juz&reciter&segment[&from][&v]`**: HTTP 206 range streaming of one segment. Byte ranges are mapped onto per-ayah slices, fetched from the CDN with `Range` requests.
 - **Backpressure**: bytes are pulled from the CDN only as fast as the client reads them; the next slice is requested ahead of time to hide CDN latency.
 - **Exact lengths**: every slice contributes exactly its expected byte count (short upstream reads are resumed once, then zero-padded), so `Content-Length` and later offsets never drift.
@@ -88,11 +88,7 @@ Powered by `src/lib/streamServer.ts`:
 1. **W3C MediaSession API**: `usePlaybackMediaSession` (built on `useMediaSession`) is the single owner of the page-wide session for both the recitation and the ambient mixer. It provides play/pause, previous/next Juz, position state and artwork; pause silences both players and play resumes what was paused.
 2. **Synchronous Ref Delegation**: audio event handlers read mutable refs (`wantsPlaybackRef`, `juzRef`, `metadataRef`, …) so lock-screen events never act on stale state.
 
-### 2.6 Safari HLS Dynamic Playlist (`/api/hls/playlist`)
-
-Experimental and not used by the player: generates `#EXTM3U` VOD playlists of whole-surah files for Apple WebKit.
-
-### 2.7 Caching
+### 2.6 Caching
 
 Durations and byte layouts are never fetched at runtime: they are generated once into `src/data/audioMetadata.json` (2.2). Its `version` is inlined into the client by `next.config.ts` (`NEXT_PUBLIC_AUDIO_METADATA_VERSION`) and carried by every timeline and audio URL, so those responses are cached as immutable (`IMMUTABLE_CACHE_CONTROL`); regenerating the metadata changes every URL.
 
@@ -135,11 +131,10 @@ The ambient mixer (`src/hooks/useAudioMixer.ts` & `src/components/AmbianceMixer.
        └── usePlaybackMediaSession (lock screen / headset controls for both)
 
 [QuranPlayer] [AmbianceMixer]  ◄── presentation components, receive hook state as props
-Redux Store ───► themeSlice (Active Theme State)
 ```
 
 - **Audio State**: Encapsulated within custom hooks (`useQuranStreamAudio`, `useAudioMixer`) called by the page and passed to presentation components as props. `AmbianceMixer` is memoized, so playback progress ticks don't re-render it.
-- **Theme State**: Persisted globally via Redux Toolkit (`themeSlice.ts`), supporting instant theme swapping across all glassmorphic components.
+- **Theme**: A single fixed theme: class tokens in `src/lib/themes.ts`, CSS variables in `globals.css`. There is no global store.
 
 ---
 
@@ -148,7 +143,7 @@ Redux Store ───► themeSlice (Active Theme State)
 ```
 web/
 ├── public/
-│   └── sw.js                        # Audio cache service worker (2.7)
+│   └── sw.js                        # Audio cache service worker (2.6)
 ├── scripts/
 │   └── generateAudioMetadata.mjs    # Probes CDN audio → src/data/audioMetadata.json
 ├── src/
@@ -156,12 +151,10 @@ web/
 │   │   ├── api/
 │   │   │   ├── juz-metadata/route.ts # Juz timeline (segments, ayah times and byte offsets)
 │   │   │   ├── juz-stream/route.ts   # Byte-range audio stream server
-│   │   │   ├── ayah-audio/route.ts   # One ayah's stream bytes as a cacheable 200 response
-│   │   │   └── hls/playlist/         # Experimental HLS VOD playlist (unused)
+│   │   │   └── ayah-audio/route.ts   # One ayah's stream bytes as a cacheable 200 response
 │   │   ├── layout.tsx               # Root Next.js layout & font setup
 │   │   ├── manifest.ts              # Web app manifest
-│   │   ├── page.tsx                 # Main application page (/)
-│   │   └── providers.tsx            # Redux Provider wrapper
+│   │   └── page.tsx                 # Main application page (/)
 │   ├── components/
 │   │   ├── QuranPlayer.tsx          # Main glassmorphic player card
 │   │   ├── AmbianceMixer.tsx        # Nature sounds mixer card
@@ -174,14 +167,12 @@ web/
 │   │   ├── usePlaybackMediaSession.ts # Single Media Session owner for both players
 │   │   ├── useMediaSession.ts       # W3C MediaSession API primitive
 │   │   ├── useAudioCacheWorker.ts   # Registers the audio cache service worker
-│   │   ├── useDrawerDismiss.ts      # Escape / back-button dismissal for drawers
-│   │   └── useTheme.ts              # Theme selector hook
-│   ├── lib/
-│   │   ├── quranStream.ts           # Reciters, Quran structure, shared API types, formatters
-│   │   ├── streamServer.ts          # Server-side byte mapping & stream pipe
-│   │   ├── themes.ts                # Theme token definitions
-│   │   └── utils.ts                 # ClassName merging (cn) utility
-│   └── store/                       # Redux store & slices
+│   │   └── useDrawerDismiss.ts      # Escape / back-button dismissal for drawers
+│   └── lib/
+│       ├── quranStream.ts           # Reciters, Quran structure, shared API types, formatters
+│       ├── streamServer.ts          # Server-side byte mapping & stream pipe
+│       ├── themes.ts                # Theme class tokens
+│       └── utils.ts                 # ClassName merging (cn) utility
 └── docs/                            # Architectural, design, & rule specs
 ```
 

@@ -1,4 +1,4 @@
-# Design System & UI/UX Guidelines — Peaceful Quran
+# Design System & UI/UX Guidelines — Sukoon
 
 [← Back to AGENT.md](../AGENT.md)
 
@@ -6,7 +6,7 @@
 
 ## 1. Design Philosophy
 
-**Peaceful Quran** embodies **Spiritual Serenity and Modern Elegance**. The user interface is crafted to evoke peace, mindfulness, and clarity, avoiding visual noise while delivering a premium, polished, state-of-the-art aesthetic.
+**Sukoon** embodies **Spiritual Serenity and Modern Elegance**. The user interface is crafted to evoke peace, mindfulness, and clarity, avoiding visual noise while delivering a premium, polished, state-of-the-art aesthetic.
 
 Key Design Tenets:
 

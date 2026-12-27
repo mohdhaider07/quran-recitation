@@ -44,7 +44,7 @@ export function usePlaybackMediaSession(quran: QuranStreamAudio, mixer: AudioMix
           album: "Holy Quran",
           artwork: ARTWORK,
         }
-      : { title: "Nature Sounds", artist: "Peaceful Quran", album: "Ambient", artwork: ARTWORK },
+      : { title: "Nature Sounds", artist: "Sukoon", album: "Ambient", artwork: ARTWORK },
     playbackState: quranActive || mixer.isAudible ? "playing" : "paused",
     positionState:
       showQuran && quran.totalJuzDuration

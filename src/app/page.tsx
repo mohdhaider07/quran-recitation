@@ -36,7 +36,7 @@ export default function Home() {
           <header className="animate-fade-in-up px-4 sm:px-0 text-center lg:text-left flex flex-col sm:flex-row items-center sm:items-start gap-4 sm:gap-6">
             <Image
               src="/logo.png"
-              alt="Peaceful Quran Logo"
+              alt="Sukoon Logo"
               width={80}
               height={80}
               priority
@@ -46,7 +46,7 @@ export default function Home() {
               <h1
                 className={`text-4xl sm:text-5xl md:text-6xl font-bold tracking-tight mb-3 bg-linear-to-r ${theme.primary} bg-clip-text text-transparent`}
               >
-                Peaceful Quran
+                Sukoon
               </h1>
               <p
                 className={`text-lg sm:text-xl font-light max-w-xl mx-auto lg:mx-0 ${theme.textMuted}`}

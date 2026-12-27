@@ -1,4 +1,4 @@
-# Engineering Rules & Coding Guidelines — Peaceful Quran
+# Engineering Rules & Coding Guidelines — Sukoon
 
 [← Back to AGENT.md](../AGENT.md)
 

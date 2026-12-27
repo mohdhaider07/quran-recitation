@@ -1,14 +1,19 @@
 import { useEffect, useRef } from "react";
 
-type AppShellWindow = Window & { ReactNativeWebView?: unknown; PeacefulQuranApp?: unknown };
+type AppShellWindow = Window & {
+  ReactNativeWebView?: unknown;
+  SukoonApp?: unknown;
+  PeacefulQuranApp?: unknown;
+};
 
 /**
- * Android app builds before the `PeacefulQuranApp` shell treated in-page history entries as page
- * loads and froze behind their loading screen, so drawers there don't add one.
+ * Android app builds before the `SukoonApp` shell (named `PeacefulQuranApp` in older builds)
+ * treated in-page history entries as page loads and froze behind their loading screen, so drawers
+ * there don't add one.
  */
 function canUseHistory(): boolean {
   const shell = window as AppShellWindow;
-  return !shell.ReactNativeWebView || Boolean(shell.PeacefulQuranApp);
+  return !shell.ReactNativeWebView || Boolean(shell.SukoonApp || shell.PeacefulQuranApp);
 }
 
 /**

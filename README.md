@@ -1,4 +1,4 @@
-# Peaceful Quran (web)
+# Sukoon (web)
 
 Juz-by-Juz Quran recitation streamed as one continuous audio track, with an ambient nature-sound mixer. Built with Next.js 16, React 19 and Tailwind CSS v4.
 

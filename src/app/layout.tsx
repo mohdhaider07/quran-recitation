@@ -27,14 +27,14 @@ export const viewport: Viewport = {
 // Icons come from the app/icon.png and app/apple-icon.png file conventions,
 // and the web app manifest from app/manifest.ts.
 export const metadata: Metadata = {
-  title: "Peaceful Quran",
+  title: "Sukoon",
   description: "Listen to Quran with peaceful ambient sounds",
   appleWebApp: {
     capable: true,
     statusBarStyle: "black-translucent",
-    title: "Peaceful Quran",
+    title: "Sukoon",
   },
-  applicationName: "Peaceful Quran",
+  applicationName: "Sukoon",
 };
 
 export default function RootLayout({

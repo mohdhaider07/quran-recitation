@@ -1,5 +1,5 @@
 /**
- * Peaceful Quran service worker: keeps recitation audio on the device.
+ * Sukoon service worker: keeps recitation audio on the device.
  *
  * The player streams each Juz segment from /api/juz-stream with HTTP range requests. Range (206)
  * responses can't be stored by the CDN or the Cache API, so this worker answers those requests

@@ -2,8 +2,8 @@ import type { MetadataRoute } from "next";
 
 export default function manifest(): MetadataRoute.Manifest {
   return {
-    name: "Peaceful Quran",
-    short_name: "Peaceful Quran",
+    name: "Sukoon",
+    short_name: "Sukoon",
     description: "Listen to Quran with peaceful ambient sounds",
     start_url: "/",
     display: "standalone",

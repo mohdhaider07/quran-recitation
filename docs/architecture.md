@@ -1,4 +1,4 @@
-# System Architecture — Peaceful Quran
+# System Architecture — Sukoon
 
 [← Back to AGENT.md](../AGENT.md)
 
@@ -6,7 +6,7 @@
 
 ## 1. Executive Overview
 
-**Peaceful Quran** is a modern, high-performance web application designed to deliver an immersive spiritual experience. It seamlessly blends continuous streaming of the Holy Quran (recitation organized by Juz) with a customizable multi-channel ambient nature sound mixer.
+**Sukoon** is a modern, high-performance web application designed to deliver an immersive spiritual experience. It seamlessly blends continuous streaming of the Holy Quran (recitation organized by Juz) with a customizable multi-channel ambient nature sound mixer.
 
 ```mermaid
 graph TD

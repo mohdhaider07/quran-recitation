@@ -18,7 +18,7 @@ All code within this repository must adhere to strict typing standards to preven
 ## 2. DRY (Don't Repeat Yourself) Architecture
 
 1. **Single Source of Truth**:
-   - Audio constants (10 reciters with per-ayah URL templates, Juz/Surah structure, 114 Surah metadata records) reside exclusively in [`src/lib/quranStream.ts`](../src/lib/quranStream.ts).
+   - Audio constants (5 reciters with per-ayah URL templates, Juz/Surah structure, 114 Surah metadata records) reside exclusively in [`src/lib/quranStream.ts`](../src/lib/quranStream.ts).
    - Server-side byte mapping and stream piping reside in [`src/lib/streamServer.ts`](../src/lib/streamServer.ts).
    - Never duplicate CDN URLs, reciter definitions, or math formulas across pages or components.
 2. **Decoupled Business Logic**:

@@ -46,39 +46,12 @@ const HOST_CONCURRENCY = { "cdn.islamic.network": 96, "everyayah.com": 12 };
 /** Same-reciter sources tried (in order) when a file's format doesn't match its Juz. */
 const ALTERNATE_TEMPLATES = {
   1: ["https://everyayah.com/data/Alafasy_128kbps/{surahPadded}{versePadded}.mp3"],
-  2: [
-    "https://everyayah.com/data/MaherAlMuaiqly128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Maher_AlMuaiqly_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  3: [
-    "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Abu_Bakr_Ash-Shaatree_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  4: [
-    "https://everyayah.com/data/Ahmed_ibn_Ali_al-Ajamy_128kbps_ketaballah.net/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Ahmed_ibn_Ali_al-Ajamy_64kbps_QuranExplorer.Com/{surahPadded}{versePadded}.mp3",
-  ],
-  5: [
-    "https://everyayah.com/data/Husary_128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Husary_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  6: [
-    "https://everyayah.com/data/Husary_128kbps_Mujawwad/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Husary_Mujawwad_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  7: [
-    "https://everyayah.com/data/Hudhaify_128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Hudhaify_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  8: [
-    "https://everyayah.com/data/Muhammad_Ayyoub_128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Muhammad_Ayyoub_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
-  9: [
-    "https://everyayah.com/data/Muhammad_Jibreel_128kbps/{surahPadded}{versePadded}.mp3",
-    "https://everyayah.com/data/Muhammad_Jibreel_64kbps/{surahPadded}{versePadded}.mp3",
-  ],
   10: [],
+  11: [],
+  12: [
+    "https://everyayah.com/data/English/Sahih_Intnl_Ibrahim_Walk_192kbps/{surahPadded}{versePadded}.mp3",
+  ],
+  13: [],
 };
 
 // ─── MPEG audio parsing ──────────────────────────────────────────────────────
@@ -506,7 +479,10 @@ async function main() {
   // Reciters run concurrently; the per-host limiters keep each CDN's load bounded.
   const selected = RECITERS_LIST.filter((r) => !ONLY_RECITER || r.id === ONLY_RECITER);
   const built = await Promise.all(selected.map(buildReciter));
-  const reciters = { ...existing.reciters };
+  // Keep previously generated reciters that are still listed; drop removed ones.
+  const reciters = Object.fromEntries(
+    Object.entries(existing.reciters).filter(([id]) => RECITERS_LIST.some((r) => r.id === +id))
+  );
   selected.forEach((reciter, i) => {
     reciters[reciter.id] = built[i];
   });

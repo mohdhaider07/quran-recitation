@@ -49,7 +49,7 @@ graph TD
 
 Recitation audio comes from per-ayah MP3 files, one URL template per reciter (`ayahAudioTemplate` in `src/lib/quranStream.ts`). The server concatenates the ayahs of a Juz into one continuous MP3 (`/api/juz-stream`), so the browser's native media pipeline plays a whole Juz with no JavaScript between ayahs — the key to surviving a locked screen.
 
-- **10 Reciters**: 9 Arabic reciters plus an Urdu translation (`RECITERS_LIST`).
+- **5 Reciters**: Mishary Rashid Alafasy (Arabic) plus Urdu (Shamshad Ali Khan, Farhat Hashmi), English (Ibrahim Walk) and French (Youssouf Leclerc) translations (`RECITERS_LIST`).
 - **Exact Juz boundaries**: `JUZ_START_AYAH` and `SURAH_AYAH_COUNTS` define the Hafs divisions, so each Juz starts and ends on the correct ayah (whole-surah files cannot do this).
 
 ### 2.2 Generated Audio Metadata (`scripts/generateAudioMetadata.mjs`)
@@ -58,7 +58,7 @@ Recitation audio comes from per-ayah MP3 files, one URL template per reciter (`a
 
 - One `[firstAudioByte, audioLength, durationMs, formatCode?]` tuple per ayah. ID3 tags, junk bytes and the Xing/Info header are excluded, so ayahs concatenate into a clean MP3 stream.
 - **Exact durations**: Xing frame counts, CBR byte math, or a full frame scan for variable-bitrate files. Reciters differ (128 kbps / 44.1 kHz vs 64 kbps / 22.05 kHz), so durations are never derived from file size with an assumed bitrate.
-- **Format-uniform segments**: Chrome aborts playback (`Unsupported midstream configuration change`) when the sample rate or channel count changes mid-stream. A file in a different format is replaced by a same-reciter alternate source when one exists; otherwise the Juz is split into segments at each format change (e.g. Abu Bakr Al Shatri's 11 kHz surahs, which no source offers at 44.1 kHz).
+- **Format-uniform segments**: Chrome aborts playback (`Unsupported midstream configuration change`) when the sample rate or channel count changes mid-stream. A file in a different format is replaced by a same-reciter alternate source when one exists; otherwise the Juz is split into segments at each format change.
 - A content `version` is appended to stream URLs, so caches are bypassed whenever the metadata is regenerated.
 
 Re-run the script after changing a reciter's `ayahAudioTemplate` or adding a reciter. Probe results are cached between runs (`--cache=<file>`).

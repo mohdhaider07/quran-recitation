@@ -23,7 +23,7 @@ Quick access to in-depth architectural and design documentation:
 ### Key Capabilities
 
 - **Juz-Based Streaming**: Listen to any of the 30 Juz with automatic multi-surah sequencing.
-- **10 Reciters**: Per-ayah audio (`cdn.islamic.network`, `everyayah.com`) concatenated server-side into one continuous stream per Juz, with exact durations from generated metadata.
+- **5 Reciters**: Per-ayah audio (`cdn.islamic.network`, `everyayah.com`) concatenated server-side into one continuous stream per Juz, with exact durations from generated metadata.
 - **Lock-Screen Playback**: Background audio survival on mobile devices via W3C MediaSession API and synchronous ref patterns.
 - **Ayah-Snapped Seeking**: Seek anywhere in a Juz from the seek bar, the arrow keys or the lock screen; playback starts at the beginning of the chosen ayah.
 - **Layered Caching**: Immutable versioned timelines, per-ayah audio cached by the CDN, and a service worker that keeps heard audio on the device (`docs/architecture.md` §2.7).
@@ -77,7 +77,7 @@ web/
 │   │   ├── useAudioCacheWorker.ts   # Registers the audio cache service worker (public/sw.js)
 │   │   └── useTheme.ts              # Theme selector hook
 │   ├── lib/
-│   │   ├── quranStream.ts           # 10 Reciters, Quran structure, 114 Surahs, shared API types
+│   │   ├── quranStream.ts           # 5 Reciters, Quran structure, 114 Surahs, shared API types
 │   │   ├── streamServer.ts          # Server-side byte mapping & stream pipe
 │   │   ├── themes.ts                # Glassmorphic color tokens
 │   │   └── utils.ts                 # ClassName merger (cn)

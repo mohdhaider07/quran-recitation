@@ -79,7 +79,7 @@ Main Layout (12-Column Responsive Grid)
 ### 4.1 Selection Drawers (Reciter & Juz)
 
 - Clicking a trigger opens a full-height glassmorphic drawer overlay that slides up smoothly (`translate-y-0 opacity-100`).
-- **Reciter Drawer**: Shows all 10 reciters with their English name, Arabic script name, language and recitation style (`Murattal` / `Mujawwad` / `Translation`). Active reciter is highlighted with the primary gradient.
+- **Reciter Drawer**: Shows all 5 reciters with their English name, Arabic script name, language and recitation style (`Murattal` / `Mujawwad` / `Translation`). Active reciter is highlighted with the primary gradient.
 - **Dismissal**: Drawers close with the close button, Escape, or the browser / Android back button, and scroll the current selection into view when opened.
 - **Juz Drawer**: Lists Juz 1 to 30 with Para numbering and the surah and ayah where each Juz begins.
 - **Ayat Selection**: Intentionally removed from the interface to focus exclusively on uninterrupted Juz listening.

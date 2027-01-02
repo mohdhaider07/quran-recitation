@@ -79,7 +79,7 @@ Powered by `src/lib/streamServer.ts`:
 
 - One persistent `HTMLAudioElement`. A Juz's segments, then the next Juz, are chained in the `ended` handler. The next Juz's timeline is prefetched, so the switch happens synchronously inside `ended` (no network round trip while the screen is locked).
 - **Intent vs. state**: `wantsPlaybackRef` records whether the listener wants audio. Browsers fire `pause` right before `ended`, so `isPlaying` alone cannot decide whether to continue.
-- **Recovery**: one silent retry after a media error, then an inline error with Retry; both resume at the current ayah.
+- **Recovery** (`recover`): after a media error the stream is reopened at the current ayah, but only once it can play: from stored audio (one try per ayah) or when a `HEAD` request shows that the server is reachable. Reopening without that check replays the few cached words of the ayah in a loop for as long as the connection is gone. Checks run for up to 10 minutes, then an inline error with Retry remains.
 - Juz, reciter and volume persist in `localStorage` (`peaceful-quran:player`).
 - **Ayah-snapped seeking** (`seekTo`, `seekByAyah`): the seek bar, the arrow keys and the lock-screen seek bar (`seekto`) reopen the stream at the beginning of the ayah under the chosen time, with `from=<ayahNumber>`. Never set `audio.currentTime` on the concatenated stream: browsers can only estimate byte offsets inside it, while ayah offsets are exact.
 
@@ -87,6 +87,7 @@ Powered by `src/lib/streamServer.ts`:
 
 1. **W3C MediaSession API**: `usePlaybackMediaSession` (built on `useMediaSession`) is the single owner of the page-wide session for both the recitation and the ambient mixer. It provides play/pause, previous/next Juz, position state and artwork; pause silences both players and play resumes what was paused.
 2. **Synchronous Ref Delegation**: audio event handlers read mutable refs (`wantsPlaybackRef`, `juzRef`, `metadataRef`, …) so lock-screen events never act on stale state.
+3. **Android app**: the WebView has no Media Session API, and Android cuts the network of apps that play in the background without a foreground service. The app injects its own `navigator.mediaSession` (`app/lib/mediaSessionScript.ts`), which drives a `mediaPlayback` foreground service (`app/modules/background-audio`) with the lock-screen controls. `useMediaSession` listens for `sukoonmediasession` in case it is injected after the page has started.
 
 ### 2.6 Caching
 

@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useSyncExternalStore } from "react";
 
 // ─── Types ────────────────────────────────────────────────────────────────────
 
@@ -44,8 +44,15 @@ export interface UseMediaSessionOptions {
 
 // ─── Feature detection ────────────────────────────────────────────────────────
 
-/** True only in a browser context that supports the Media Session API. */
-const isMediaSessionSupported = typeof navigator !== "undefined" && "mediaSession" in navigator;
+/** Android's WebView has no Media Session API; the Sukoon app adds one and fires this event. */
+const APP_MEDIA_SESSION_EVENT = "sukoonmediasession";
+
+const isMediaSessionSupported = () => "mediaSession" in navigator;
+
+function subscribeToMediaSessionSupport(onChange: () => void): () => void {
+  window.addEventListener(APP_MEDIA_SESSION_EVENT, onChange);
+  return () => window.removeEventListener(APP_MEDIA_SESSION_EVENT, onChange);
+}
 
 // ─── Hook ─────────────────────────────────────────────────────────────────────
 
@@ -55,10 +62,10 @@ const isMediaSessionSupported = typeof navigator !== "undefined" && "mediaSessio
  * Manages the full W3C Media Session API lifecycle for a component.
  *
  * **Why this matters for Android background audio:**
- * When a page has an active Media Session with registered handlers, the Android
- * OS routes its audio through the system's media framework. This is what keeps
- * playback alive when the screen locks — without it, the browser tab / renderer
- * is treated as a generic background page and its audio pipeline is suspended.
+ * When a page has an active Media Session with registered handlers, Chrome runs its playback as
+ * system media, which keeps it alive when the screen locks. Android's WebView doesn't do this:
+ * in the Sukoon app, `navigator.mediaSession` is provided by the app and drives its own playback
+ * service (`app/modules/background-audio`).
  *
  * The Media Session is a single page-wide object, so call this hook from exactly one place.
  *
@@ -78,6 +85,12 @@ export function useMediaSession({
   positionState,
   handlers,
 }: UseMediaSessionOptions): void {
+  const isSupported = useSyncExternalStore(
+    subscribeToMediaSessionSupport,
+    isMediaSessionSupported,
+    () => false
+  );
+
   // ── Handler ref-delegate ────────────────────────────────────────────────────
   // Storing handlers in a ref means setActionHandler only runs when the set of available
   // actions changes, while every invocation still calls the most up-to-date handler.
@@ -92,7 +105,7 @@ export function useMediaSession({
     .join(",");
 
   useEffect(() => {
-    if (!isMediaSessionSupported || !activeActions) return;
+    if (!isSupported || !activeActions) return;
     const actions = activeActions.split(",") as SupportedMediaSessionAction[];
 
     actions.forEach((action) => {
@@ -115,7 +128,7 @@ export function useMediaSession({
         }
       });
     };
-  }, [activeActions]);
+  }, [isSupported, activeActions]);
 
   // ── Metadata ────────────────────────────────────────────────────────────────
   // Destructure to primitive deps so the effect re-runs only when actual values
@@ -123,20 +136,20 @@ export function useMediaSession({
   const { title, artist, album, artwork } = metadata;
   const artworkKey = JSON.stringify(artwork ?? []);
   useEffect(() => {
-    if (!isMediaSessionSupported) return;
+    if (!isSupported) return;
     navigator.mediaSession.metadata = new MediaMetadata({
       title,
       artist,
       album,
       artwork: JSON.parse(artworkKey) as MediaImage[],
     });
-  }, [title, artist, album, artworkKey]);
+  }, [isSupported, title, artist, album, artworkKey]);
 
   // ── Playback state ──────────────────────────────────────────────────────────
   useEffect(() => {
-    if (!isMediaSessionSupported) return;
+    if (!isSupported) return;
     navigator.mediaSession.playbackState = playbackState;
-  }, [playbackState]);
+  }, [isSupported, playbackState]);
 
   // ── Position state (lock-screen seek bar) ───────────────────────────────────
   // Destructure to primitives for the same reason as metadata above.
@@ -144,7 +157,7 @@ export function useMediaSession({
   const position = positionState?.position;
   const playbackRate = positionState?.playbackRate;
   useEffect(() => {
-    if (!isMediaSessionSupported) return;
+    if (!isSupported) return;
     try {
       if (!duration) {
         navigator.mediaSession.setPositionState(); // Clears a previously shown seek bar.
@@ -159,5 +172,5 @@ export function useMediaSession({
     } catch {
       // setPositionState is not universally supported — fail silently.
     }
-  }, [duration, position, playbackRate]);
+  }, [isSupported, duration, position, playbackRate]);
 }

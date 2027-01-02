@@ -61,6 +61,65 @@ function findIndexAtTime(entries: { startSec: number }[], time: number): number 
   return found;
 }
 
+// ─── Connection Recovery ─────────────────────────────────────────────────────
+
+/** Pauses between connection checks after the stream fails; the last one repeats. */
+const RECOVERY_DELAYS_MS = [1500, 3000, 5000, 10000];
+/** Stop waiting for the connection after this long. */
+const RECOVERY_LIMIT_MS = 10 * 60 * 1000;
+/** Times one ayah may be reopened in a row before the failure is treated as permanent. */
+const MAX_REOPENS_PER_AYAH = 3;
+const CONNECTION_CHECK_TIMEOUT_MS = 10000;
+
+/** Waits `ms`, or less when the device comes back online or the page becomes visible. */
+function waitForRetry(ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const finish = () => {
+      clearTimeout(timer);
+      window.removeEventListener("online", finish);
+      document.removeEventListener("visibilitychange", onVisibilityChange);
+      resolve();
+    };
+    const onVisibilityChange = () => {
+      if (document.visibilityState === "visible") finish();
+    };
+    const timer = setTimeout(finish, ms);
+    window.addEventListener("online", finish);
+    document.addEventListener("visibilitychange", onVisibilityChange);
+  });
+}
+
+/** Whether the audio server answers. The service worker doesn't handle HEAD requests. */
+async function isStreamReachable(url: string): Promise<boolean> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), CONNECTION_CHECK_TIMEOUT_MS);
+  try {
+    const res = await fetch(url, {
+      method: "HEAD",
+      cache: "no-store",
+      signal: controller.signal,
+    });
+    return res.ok;
+  } catch {
+    return false;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+/** Whether the service worker has stored this ayah and the next, so both play without network. */
+async function isStoredFrom(meta: JuzMetadataResponse, ayah: AyahTiming): Promise<boolean> {
+  try {
+    const next = meta.ayahs[meta.ayahs.indexOf(ayah) + 1] ?? ayah;
+    const stored = await Promise.all(
+      [ayah, next].map((a) => caches.match(`${meta.ayahAudioUrl}&ayah=${a.ayahNumber}`))
+    );
+    return stored.every(Boolean);
+  } catch {
+    return false; // Cache Storage is unavailable.
+  }
+}
+
 // ─── Persisted Selection ──────────────────────────────────────────────────────
 
 const STORAGE_KEY = "peaceful-quran:player";
@@ -131,7 +190,14 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
   const currentTimeRef = useRef<number>(0);
   /** Incremented per load so late metadata responses for an old selection are ignored. */
   const loadIdRef = useRef<number>(0);
-  const autoRetriedRef = useRef<boolean>(false);
+  /** Incremented to cancel a running recovery: a new source was loaded or the user paused. */
+  const recoveryIdRef = useRef<number>(0);
+  /** The ayah at which the stream last failed, and how often it was reopened there in a row. */
+  const lastFailureRef = useRef({ ayahNumber: 0, reopens: 0 });
+
+  const cancelRecovery = useCallback(() => {
+    recoveryIdRef.current++;
+  }, []);
 
   // ─── Playback Primitives ────────────────────────────────────────────────────
 
@@ -141,11 +207,12 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
       const audio = audioRef.current;
       const segment = meta.segments[index];
       if (!audio || !segment) return;
+      cancelRecovery();
       segmentIndexRef.current = index;
       sourceOffsetRef.current = fromAyah ? fromAyah.startSec : segment.startSec;
       audio.src = fromAyah ? `${segment.url}&from=${fromAyah.ayahNumber}` : segment.url;
     },
-    []
+    [cancelRecovery]
   );
 
   /** Loads the segment containing `ayah`, starting the stream at that ayah. */
@@ -168,6 +235,7 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     audio.preload = "auto";
     audio.play().catch((err: unknown) => {
       if (err instanceof DOMException && err.name === "AbortError") return; // Source changed.
+      if (audio.error) return; // The `error` event handles failed streams.
       wantsPlaybackRef.current = false;
       setIsLoading(false);
       // NotAllowedError: autoplay was blocked; the play button simply stays available.
@@ -179,9 +247,10 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
 
   const pause = useCallback(() => {
     wantsPlaybackRef.current = false;
+    cancelRecovery();
     setIsLoading(false);
     audioRef.current?.pause();
-  }, []);
+  }, [cancelRecovery]);
 
   /**
    * Loads a Juz for a reciter and keeps playing if the user was listening.
@@ -190,6 +259,7 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
   const loadJuz = useCallback(
     (targetJuz: number, targetReciterId: number, startAyahNumber?: number) => {
       const loadId = ++loadIdRef.current;
+      cancelRecovery();
       juzRef.current = targetJuz;
       reciterIdRef.current = targetReciterId;
       setJuz(targetJuz);
@@ -238,12 +308,13 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
         setError("Failed to load this Juz. Please check your connection and retry.");
       });
     },
-    [loadFromAyah, loadSegment, startAudio]
+    [cancelRecovery, loadFromAyah, loadSegment, startAudio]
   );
 
   const play = useCallback(() => {
     if (!audioRef.current) return;
     wantsPlaybackRef.current = true;
+    lastFailureRef.current = { ayahNumber: 0, reopens: 0 };
     setError(null);
     setIsLoading(true);
 
@@ -269,6 +340,54 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     play();
   }, [loadFromAyah, play]);
 
+  /**
+   * Continues after the stream failed: from stored audio if there is enough of it, otherwise
+   * once the audio server can be reached again.
+   *
+   * The start of the current ayah is usually cached on the device, so reopening it without a
+   * connection would play those few words, fail again, and repeat them for as long as the
+   * connection is gone.
+   */
+  const recover = useCallback(async () => {
+    const recoveryId = ++recoveryIdRef.current;
+    const isCancelled = () => recoveryId !== recoveryIdRef.current;
+    const giveUp = () => {
+      wantsPlaybackRef.current = false;
+      setIsLoading(false);
+      setIsPlaying(false);
+      setError(`Audio stream connection error for Juz ${juzRef.current}.`);
+    };
+
+    const meta = metadataRef.current;
+    if (!meta?.ayahs.length) return giveUp();
+    const ayah = meta.ayahs[findIndexAtTime(meta.ayahs, currentTimeRef.current)];
+    const last = lastFailureRef.current;
+    const reopens = last.ayahNumber === ayah.ayahNumber ? last.reopens + 1 : 1;
+    if (reopens > MAX_REOPENS_PER_AYAH) return giveUp();
+    lastFailureRef.current = { ayahNumber: ayah.ayahNumber, reopens };
+
+    setIsLoading(true);
+    const url = meta.segments[segmentIndexRef.current].url;
+    const deadline = Date.now() + RECOVERY_LIMIT_MS;
+    for (let attempt = 0; Date.now() < deadline; attempt++) {
+      await waitForRetry(RECOVERY_DELAYS_MS[Math.min(attempt, RECOVERY_DELAYS_MS.length - 1)]);
+      if (isCancelled()) return;
+      // Stored audio gets one try per ayah; if that fails too, only the network can help.
+      const playable =
+        (attempt === 0 && reopens === 1 && (await isStoredFrom(meta, ayah))) ||
+        (await isStreamReachable(url));
+      if (isCancelled()) return;
+      if (playable) {
+        setError(null);
+        loadFromAyah(meta, ayah);
+        startAudio();
+        return;
+      }
+      setError("Connection lost. Playback continues when you are back online.");
+    }
+    giveUp();
+  }, [loadFromAyah, startAudio]);
+
   // ─── Persistent HTMLAudioElement Setup ────────────────────────────────────
   useEffect(() => {
     const audio = new Audio();
@@ -285,7 +404,6 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
       if (wantsPlaybackRef.current) setIsLoading(true);
     };
     audio.onplaying = () => {
-      autoRetriedRef.current = false;
       setIsLoading(false);
       setIsPlaying(true);
     };
@@ -311,17 +429,13 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     audio.onerror = () => {
       if (!audio.getAttribute("src")) return; // Source was cleared on purpose.
       console.warn("[useQuranStreamAudio] Media error:", audio.error?.code, audio.error?.message);
-      if (wantsPlaybackRef.current && !autoRetriedRef.current) {
-        // One silent retry covers brief network drops (e.g. switching Wi-Fi to mobile data).
-        autoRetriedRef.current = true;
-        setIsLoading(true);
-        setTimeout(() => wantsPlaybackRef.current && retry(), 1500);
-        return;
+      if (wantsPlaybackRef.current) {
+        void recover();
+      } else {
+        setIsLoading(false);
+        setIsPlaying(false);
+        setError(`Audio stream connection error for Juz ${juzRef.current}.`);
       }
-      wantsPlaybackRef.current = false;
-      setIsLoading(false);
-      setIsPlaying(false);
-      setError(`Audio stream connection error for Juz ${juzRef.current}.`);
     };
 
     // Restore the last session's selection. localStorage is only readable after hydration,
@@ -332,6 +446,7 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
     loadJuz(saved.juz ?? initialJuz, saved.reciterId ?? initialReciterId);
 
     return () => {
+      cancelRecovery();
       audio.pause();
       audio.removeAttribute("src");
       audio.load();
@@ -343,7 +458,7 @@ export function useQuranStreamAudio(options: UseQuranStreamAudioOptions = {}) {
       audio.onerror = null;
       audioRef.current = null;
     };
-  }, [initialJuz, initialReciterId, loadJuz, loadSegment, startAudio, retry]);
+  }, [initialJuz, initialReciterId, loadJuz, loadSegment, startAudio, recover, cancelRecovery]);
 
   // ─── Volume Sync ──────────────────────────────────────────────────────────
   useEffect(() => {
